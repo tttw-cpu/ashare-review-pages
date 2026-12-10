@@ -2,6 +2,10 @@
 
 静态 GitHub Pages 页面。数据由 GitHub Actions 在工作日北京时间 16:40 后抓取公开收盘复盘页面并写入 `data/market.json`。
 
+[复盘工作台](https://tttw-cpu.github.io/ashare-review-pages/workbench/)包含盘后复盘、次日预案、希望姐姐接力研究台、月度情绪表和龙头历史回测。工作台以各页标注的已核实交易日为准。
+
+推送到 `main` 会发布网页。定时任务和手动运行会尝试刷新原看板的行情数据，行情源不可用时会发布已有的收盘快照。
+
 ## 本地预览
 
 直接打开 `index.html` 即可查看最后一次已提交的数据。更新数据：

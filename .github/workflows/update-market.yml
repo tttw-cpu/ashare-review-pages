@@ -26,14 +26,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Update public market snapshot
+        if: github.event_name != 'push'
+        id: market-refresh
+        continue-on-error: true
         run: python scripts/update_market.py
       - name: Commit updated data when changed
+        if: steps.market-refresh.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/market.json
           git diff --cached --quiet || git commit -m "chore: update market snapshot"
           git push
+      - name: Report unavailable market refresh
+        if: steps.market-refresh.outcome == 'failure'
+        run: |
+          git restore -- data/market.json
+          echo "::warning::Market source unavailable. Publishing the last committed snapshot."
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
