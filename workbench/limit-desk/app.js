@@ -25,8 +25,9 @@ const dateCode = /^\d{4}-\d{2}-\d{2}$/;
 const riskWarning = /^(?:S?\*?ST)/i;
 
 function showPage() {
+  window.scrollTo(0, 0);
   const selected = location.hash.slice(1);
-  const page = ['watch', 'auction', 'trades'].includes(selected) ? selected : 'watch';
+  const page = ['watch', 'auction', 'trades', 'sentiment', 'backtest'].includes(selected) ? selected : 'watch';
   document.querySelectorAll('.page').forEach((section) => { section.hidden = section.id !== page; });
   document.querySelectorAll('[data-tab]').forEach((link) => {
     if (link.dataset.tab === page) link.setAttribute('aria-current', 'page');
@@ -43,11 +44,13 @@ function renderSegments(element, selected) {
 function stockPanel(stage, results, query) {
   const showAll = expanded.has(stage) || Boolean(query);
   const shown = showAll ? results : results.slice(0, 10);
+  const hasAmount = results.some(row => Number.isFinite(row[4]));
+  const hasStatus = results.some(row => row[5]);
   const rows = shown.map(([code, name, theme, , amount, status]) => `<tr>
     <td><span class="stock-name">${escapeHtml(name)}</span><span class="stock-code">${escapeHtml(code)}</span></td>
     <td><span class="stock-theme">${escapeHtml(theme)}</span></td>
-    <td class="num">${Number.isFinite(amount) ? num(amount / 1e8) : '—'}</td>
-    <td>${escapeHtml(status || '—')}</td>
+    ${hasAmount ? `<td class="num">${Number.isFinite(amount) ? num(amount / 1e8) : '—'}</td>` : ''}
+    ${hasStatus ? `<td>${escapeHtml(status || '—')}</td>` : ''}
     <td class="action"><button class="row-button" type="button" data-stock="${escapeHtml(code)}" data-board="${stage}" aria-label="核对${escapeHtml(name)}">核对</button></td>
   </tr>`).join('');
   const action = results.length > 10 && !query
@@ -55,7 +58,7 @@ function stockPanel(stage, results, query) {
   return `<article class="stock-panel">
     <div class="stock-head"><h3>${stages[stage]}</h3><span class="count-pill">${results.length} 只</span></div>
     ${rows ? `<table class="stock-table" aria-label="${stages[stage]}候选">
-      <thead><tr><th scope="col">个股</th><th scope="col">行情分类</th><th class="num" scope="col">成交额 / 亿</th><th scope="col">封板</th><th class="action" scope="col">操作</th></tr></thead>
+      <thead><tr><th scope="col">个股</th><th scope="col">行情分类</th>${hasAmount ? '<th class="num" scope="col">成交额 / 亿</th>' : ''}${hasStatus ? '<th scope="col">封板</th>' : ''}<th class="action" scope="col">操作</th></tr></thead>
       <tbody>${rows}</tbody></table>
       <div class="panel-footer"><span>显示 ${shown.length} / ${results.length} 只</span>${action}</div>` : '<p class="no-rows">该层级没有匹配的股票。</p>'}
   </article>`;
@@ -65,13 +68,16 @@ function renderWatch() {
   const rows = currentPool.rows.filter(([code, name]) => stockCode.test(code) && !riskWarning.test(name));
   const hasStatus = rows.some((row) => Boolean(row[5]));
   const hideLocked = byId('hide-locked');
-  hideLocked.disabled = !hasStatus;
+  hideLocked.parentElement.hidden = !hasStatus;
   const candidates = rows.filter((row) => !hasStatus || !hideLocked.checked || row[5] !== '一字板');
-  byId('market-count').textContent = currentPool.rows.length;
+  byId('market-count').textContent = rows.length;
   byId('first-count').textContent = rows.filter((row) => row[3] === 1).length;
   byId('second-count').textContent = rows.filter((row) => row[3] === 2).length;
-  byId('source-date').textContent = currentPool.date;
-  byId('watch-meta').textContent = `${currentPool.date} 收盘 · 沪深非 ST · ${hasStatus ? '已归档封板状态' : '按成交额排序 · 封板状态缺失'}`;
+  const height = Math.max(0, ...rows.map(row => row[3]));
+  byId('height').textContent = height ? `${height} 板` : '—';
+  byId('leaders').textContent = height > 1 ? rows.filter(row => row[3] === height).map(row => row[1]).join('、') : '暂无连板';
+  const origin = data.pools[currentPool.date] ? '历史快照' : '收盘数据';
+  byId('watch-meta').textContent = `${origin} · ${currentPool.date} · 沪深非 ST${hasStatus ? '' : ' · 封板状态缺失'}`;
   byId('watch-source').href = currentPool.source;
   const query = byId('watch-search').value.trim().toLowerCase();
   const chosen = watchStage === 'all' ? [1, 2] : [Number(watchStage)];
@@ -148,6 +154,7 @@ async function refreshWatch(day) {
     renderWatch();
     watchStatus('');
   } catch (error) {
+    byId('watch-date').value = currentPool.date;
     watchStatus(`${error.message || '查询未完成。'} 当前仍显示 ${currentPool.date} 的快照。`, true);
   } finally {
     controls.forEach((button) => { button.disabled = false; });
@@ -169,6 +176,7 @@ function fillAuction({ date, code, stage, anchor = '', note = '', requireLimit =
   fields.stage.value = stage;
   fields.anchor.value = anchor;
   fields.note.value = note;
+  fields.review.checked = false;
   fields.requireLimit.checked = requireLimit;
   byId('auction-result').innerHTML = auctionEmpty;
   location.hash = 'auction';
@@ -235,24 +243,25 @@ function renderAuction(result) {
   const passed = result.conditions.every(([, yes]) => yes);
   const status = (yes) => `<span class="${yes ? 'pill-yes' : 'pill-no'}">${yes ? '通过' : '未通过'}</span>`;
   const review = result.review;
+  const locked = review && result.opening === result.ceiling && review.low === result.ceiling && review.high === result.ceiling;
   let closing = '';
   if (review) {
-    let description = '全天未触及涨停';
-    if (result.opening === result.ceiling && review.low === result.ceiling && review.high === result.ceiling) description = '全天一字 · 收盘封板';
-    else if (review.closing === result.ceiling) description = '收盘封板';
-    else if (review.high === result.ceiling) description = '触板未封';
+    let description = '未触板';
+    if (locked) description = '全天一字 · 排除';
+    else if (review.closing === result.ceiling) description = result.conditions[0][1] ? '晋级' : '收盘涨停 · 板位不符';
+    else if (review.high === result.ceiling) description = '炸板 · 触板未封';
     closing = `<div class="close-block"><h3>盘后结果</h3><p>收盘 ${num(review.closing / 1000)} 元 · ${description}</p></div>`;
   } else if (result.reviewPending) {
     closing = '<div class="close-block"><h3>盘后结果</h3><p>收盘后可重新核对。</p></div>';
   }
   byId('auction-result').innerHTML = `<div class="result-title">
     <div><h2>${escapeHtml(result.name)}</h2><p>${escapeHtml(result.day)} · ${escapeHtml(result.code)} · ${stages[result.stage]}</p></div>
-    <span class="${passed ? 'pill-yes' : 'pill-no'}">${passed ? '预案条件通过' : '预案条件未通过'}</span>
+    <span class="${passed && !locked ? 'pill-yes' : 'pill-no'}">${locked ? '排除一字板' : passed ? '竞价条件符合' : '未触发'}</span>
   </div>
   ${result.note ? `<p class="result-note">盘前备注 ${escapeHtml(result.note)}</p>` : ''}
   <div class="result-prices">${[['昨收', result.priorClose], ['今开', result.opening], ['涨停价', result.ceiling]].map(([label, price]) => `<div><span>${label}</span><strong>${num(price / 1000)}</strong></div>`).join('')}</div>
   <ul class="conditions">${result.conditions.map(([label, yes]) => `<li><span>${escapeHtml(label)}</span>${status(yes)}</li>`).join('')}</ul>
-  ${closing}<p class="result-note">实际成交未知 · 板位基准 ${escapeHtml(result.previous)}</p>`;
+  ${closing}<p class="result-note">无法确认成交 · 板位基准 ${escapeHtml(result.previous)}</p>`;
 }
 
 function renderTrades() {
@@ -302,7 +311,7 @@ stockPanels.addEventListener('click', (event) => {
     stockPanels.querySelector(`[data-expand="${stage}"]`)?.focus();
   } else if (button.dataset.stock) {
     fillAuction({ date: nextDate(currentPool.date), code: button.dataset.stock, stage: button.dataset.board,
-      requireLimit: !currentPool.rows.some((row) => Boolean(row[5])) });
+      requireLimit: false });
     auctionForm.elements.code.focus();
   }
 });
@@ -313,7 +322,6 @@ document.querySelectorAll('button[data-example]').forEach((button) => {
     const profile = button.dataset.example === 'north' ? { date: '2026-12-04', code: '002246', stage: '1', anchor: '002226' }
       : { date: '2026-11-25', code: '002122', stage: '2' };
     fillAuction(profile);
-    auctionForm.elements.review.checked = true;
     auctionForm.requestSubmit();
   });
 });

@@ -1,43 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>情绪周期与龙头回测 · A股盘后复盘</title>
-  <link rel="stylesheet" href="workbench.css">
-  <script defer src="research-data.js"></script>
-  <script defer src="research.js"></script>
-</head>
-<body>
-<header class="topbar"><div class="wrap">
-  <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>A股盘后复盘</a>
-  <nav class="nav" aria-label="工作台导航"><a href="index.html">盘后复盘</a><a href="limit-desk/index.html#watch">接力研究台</a><a href="#sentiment">情绪周期</a><a href="#backtest">龙头回测</a></nav>
-</div></header>
-<main class="wrap">
-  <section class="hero mini" aria-labelledby="tools-heading"><div><h1 id="tools-heading">情绪周期与龙头回测</h1><p>按月复核情绪口径，对照不同进出场条件下的历史样本。</p></div></section>
-  <section class="section" id="sentiment" aria-labelledby="sentiment-title">
-    <div class="section-heading"><div><h2 id="sentiment-title">主板情绪周期</h2><p>沪深主板非 ST。红色项 +2，绿色项 −2，综合分区间 −12 到 +12。</p></div>
-      <div class="controls"><label for="month">月份</label><select id="month"></select><a class="pill" href="downloads/sentiment.xlsx" download="主板情绪周期表_2026年9至11月.xlsx">下载原表</a></div></div>
-    <p class="result-notes" id="month-stats" aria-live="polite"></p>
-    <div id="matrix" class="table compact matrix" tabindex="0" aria-label="情绪指标按日展开，可横向滚动"></div>
-    <details class="result-notes"><summary>统计定义和阈值</summary><ul class="guide">
-      <li>昨日首板红盘比 ≥60%，首板大面比 ≤30%。大面按收跌至少 5% 计算。</li>
-      <li>昨日连板红盘比 ≥70%，昨日连板今日大面比 ≤30%。</li>
-      <li>连板比例按今日收盘连板数 ÷ 昨日收盘连板数，阈值 ≥1。</li>
-      <li>昨日连板断板后收绿占比 ≤50%。昨日连板全部晋级时，这一项记 0。</li>
-    </ul><p>用原表复算口径。数据缺项显示为横线。12 月列当前已核实交易日。</p></details>
-  </section>
-
-  <section class="section" id="backtest" aria-labelledby="backtest-title">
-    <div class="section-heading"><div><h2 id="backtest-title">龙头研究与历史回测</h2><p>按原报告口径读取，用已退出笔数和收益一起判断样本。</p></div></div>
-    <div class="controls" id="study-filters" role="group" aria-label="回测报告">
-      <button type="button" data-study="break" aria-pressed="true">断板退出与带动性</button><button type="button" data-study="limit" aria-pressed="false">跌停退出</button><button type="button" data-study="entry" aria-pressed="false">介入时点</button><button type="button" data-study="dragon" aria-pressed="false">妖股特征</button>
-    </div>
-    <p id="study-note" class="result-notes" aria-live="polite"></p>
-    <div id="study" class="table backtest"></div>
-    <div class="downloads"><a id="study-file" class="pill" href="downloads/leader-break.xlsx" download>下载当前报告</a></div>
-  </section>
-</main>
-<footer class="footer"><div class="wrap">历史样本沿用原报告交易窗口与成交假设。</div></footer>
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接力复盘</title>
+<a href="index.html#sentiment">进入接力复盘</a>
+<script>location.replace('index.html' + location.search + (location.hash || '#sentiment'))</script>
 </html>

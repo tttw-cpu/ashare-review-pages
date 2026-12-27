@@ -1,3 +1,4 @@
+(() => {
 'use strict';
 
 const data = window.REVIEW_RESEARCH;
@@ -121,3 +122,5 @@ studyFilters.addEventListener('click', (event) => {
 });
 renderMonth();
 renderStudy('break');
+
+})();
